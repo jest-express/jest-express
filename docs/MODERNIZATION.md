@@ -207,7 +207,7 @@ New dev tooling:
 ### Phase 2 – Toolchain swap (no behaviour changes)
 - [x] pnpm, generate lockfile, `packageManager` field
 - [x] Vitest config, port the 327 tests (mostly `jest.fn` → `vi.fn`) and check they all pass. Delete `jest.config.js`.
-- [ ] Biome config, format the codebase in one commit (add to `.git-blame-ignore-revs`). Delete `.eslintrc.js`.
+- [x] Biome config, format the codebase in one commit (add to `.git-blame-ignore-revs`). Delete `.eslintrc.js`.
 - [x] tsdown build, `exports` map, `files`, `engines`
 - [x] publint + attw scripts
 - [x] TS 5.9, modernize `tsconfig.json`
