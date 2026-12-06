@@ -23,15 +23,15 @@
   "license": "MIT",
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@changesets/cli": "^3.0.3",
     "@types/express": "^5.0.6",
     "@types/node": "^22",
     "@vitest/coverage-v8": "^5.1.2",
     "publint": "^0.3.25",
-    "tsdown": "^0.23.7",
+    "tsdown": "^0.23.8",
     "turbo": "^2.11.13",
-    "typescript": "~5.9.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
   "engines": {
