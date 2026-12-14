@@ -12,7 +12,7 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@types/supertest": "^7.2.1",
     "vitest-express": "workspace:*",
     "supertest": "^7.3.2",
