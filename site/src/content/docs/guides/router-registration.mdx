@@ -1,0 +1,119 @@
+---
+title: Router registration
+description: Mock the express module to verify middleware and route registration on apps and routers.
+sidebar:
+  order: 3
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Mock `'express'` so your application or router module receives the mock `express()` and `Router()`, then assert which paths, middleware and handlers were registered.
+
+<Tabs syncKey="runner">
+  <TabItem label="Vitest">
+```ts
+// routes.ts (module under test)
+import type { RequestHandler } from 'express';
+import express from 'express';
+
+export const authorize: RequestHandler = (_req, _res, next) => next();
+export const router = express.Router();
+router.use('/private', authorize);
+```
+
+```ts
+// routes.test.ts
+import { expect, test, vi } from 'vitest';
+
+vi.mock('express', async () => {
+  const { default: express } = await import('vitest-express');
+  return { ...express, default: express };
+});
+
+test('registers authorization for /private', async () => {
+  const { authorize, router } = await import('./routes');
+
+  expect(router.use).toHaveBeenCalledWith('/private', authorize);
+});
+```
+  </TabItem>
+  <TabItem label="Jest">
+```js
+// routes.js (module under test)
+const express = require('express');
+
+const authorize = (_req, _res, next) => next();
+const router = express.Router();
+router.use('/private', authorize);
+module.exports = { authorize, router };
+```
+
+```js
+// routes.test.js
+jest.mock('express', () => require('jest-express'));
+
+test('registers authorization for /private', () => {
+  const { authorize, router } = require('./routes');
+
+  expect(router.use).toHaveBeenCalledWith('/private', authorize);
+});
+```
+  </TabItem>
+</Tabs>
+
+## Why the mock setup differs between runners
+
+- **Vitest** requires a module object from the `vi.mock()` factory. Spreading `{ ...express, default: express }` keeps both default imports (`import express from 'express'`) and named imports (`import { Router, json } from 'express'`) working. `vitest-express` must already be loaded through `test.setupFiles`.
+- **Jest** in CommonJS can return `require('jest-express')` directly because the CommonJS entry is the callable `express()` function with every property attached.
+- **Import inside the test** (or inside a factory function called by the test) when `clearMocks: true` is enabled. A top-level import runs before `clearMocks` resets call history for each test, which would erase module-level registration calls before the assertion runs.
+- **Reset the module registry between tests** that import the same module. Registration runs only when the module is first evaluated, so a second test gets the cached module and, with `clearMocks: true`, finds no recorded calls. Call `vi.resetModules()` or `jest.resetModules()` before importing it again, or export a function that builds a new router.
+
+## Checking built-in middleware registration
+
+The module-level middleware factories `express.json()`, `express.urlencoded()`, `express.static()`, `express.text()` and `express.raw()` each return the same pass-through middleware function on every call. You can assert that your app mounted them:
+
+<Tabs syncKey="runner">
+  <TabItem label="Vitest">
+```ts
+// app-middleware.test.ts
+import { expect, test, vi } from 'vitest';
+
+vi.mock('express', async () => {
+  const { default: express } = await import('vitest-express');
+  return { ...express, default: express };
+});
+
+test('mounts express.json() on the app', async () => {
+  const { default: express } = await import('express');
+  const app = express();
+  app.use(express.json({ limit: '1mb' }));
+
+  expect(express.json).toHaveBeenCalledWith({ limit: '1mb' });
+  expect(app.use).toHaveBeenCalledWith(express.json());
+});
+```
+  </TabItem>
+  <TabItem label="Jest">
+```js
+// app-middleware.test.js
+jest.mock('express', () => require('jest-express'));
+
+test('mounts express.json() on the app', () => {
+  const express = require('express');
+  const app = express();
+  app.use(express.json({ limit: '1mb' }));
+
+  expect(express.json).toHaveBeenCalledWith({ limit: '1mb' });
+  expect(app.use).toHaveBeenCalledWith(express.json());
+});
+```
+  </TabItem>
+</Tabs>
+
+The built-in middleware mocks only call `next()`; they do not parse request bodies or serve static files.
+
+## Registration tests vs routing tests
+
+When a handler is registered on a mock app or router, the mock ignores the path and runs the handler immediately. Sub-apps and routers passed to `app.use('/users', usersRouter)` are recorded as arguments to `app.use`, not executed as sub-routers.
+
+Use registration tests to verify wiring. Use [supertest](https://github.com/ladjs/supertest) with real Express to test URL matching, path parameters, nested routers and real HTTP requests (see [Known limitations](/reference/limitations/)).

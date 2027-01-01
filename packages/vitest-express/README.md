@@ -36,31 +36,14 @@ Import the default Express mock or any named core export directly from `vitest-e
 import express, { createNext, createRequest, createResponse } from 'vitest-express';
 ```
 
-### Runner-typed mocks
+## First test
 
-The wrapper registers Vitest's `Mock<T>` with the global `ExpressMockTypeRegistry`. Methods
-such as `res.status` therefore have Vitest's mock methods and call types without a
-`vi.mocked()` cast. Mock return types follow the Express signature, so
-`app.get.mockReturnValueOnce(undefined)` no longer type-checks because `app.get` returns the
-app. Use one wrapper per TypeScript program: loading both `vitest-express` and
-`jest-express` types at once is not supported.
-
-See the [core README](../express-mock-core/README.md#api-reference) for the full API, instance
-helpers and known limitations.
-
-## Recipes
-
-Each test creates its own mocks unless it demonstrates resetting a shared instance.
-
-### Test a route handler
-
-Call a handler directly with `createRequest()`, `createResponse()` and `createNext()`.
-Response methods record calls and update readable state; header names are case-insensitive.
+Call a route handler directly with `createRequest()`, `createResponse()` and `createNext()`:
 
 ```ts
 // handler.test.ts
-import { expect, test } from 'vitest';
 import type { RequestHandler } from 'express';
+import { expect, test } from 'vitest';
 import { createNext, createRequest, createResponse } from 'vitest-express';
 
 const createThing: RequestHandler = (req, res) => {
@@ -85,206 +68,31 @@ test('creates a thing with a JSON response and header', () => {
 });
 ```
 
-### Test middleware calling next()
+## Runner-typed mocks
 
-Use a fresh `next` mock for each invocation, including error cases.
+`vitest-express` registers Vitest's `Mock<T>` with the global `ExpressMockTypeRegistry`.
+Methods such as `res.status` expose Vitest's mock controls and call types without
+`vi.mocked()` casts, while staying assignable to `@types/express` types. Do not load both
+`vitest-express` and `jest-express` types in the same TypeScript program.
 
-```ts
-// middleware.test.ts
-import { expect, test } from 'vitest';
-import type { RequestHandler } from 'express';
-import { createNext, createRequest, createResponse } from 'vitest-express';
+## Guides and reference
 
-const authorize: RequestHandler = (req, res, next) => {
-  if (req.get('Authorization') === 'Bearer valid') next();
-  else next(new Error('Unauthorized'));
-};
-
-test('continues with valid credentials', () => {
-  const req = createRequest();
-  req.setHeaders('Authorization', 'Bearer valid');
-  const next = createNext();
-
-  authorize(req, createResponse(), next);
-
-  expect(next).toHaveBeenCalledExactlyOnceWith();
-});
-
-test('forwards an authorization error', () => {
-  const next = createNext();
-
-  authorize(createRequest(), createResponse(), next);
-
-  expect(next).toHaveBeenCalledExactlyOnceWith(new Error('Unauthorized'));
-});
-```
-
-### Mock Express and check router registration
-
-Mock `express` so the module under test receives the mock. Vitest requires the factory to
-return a module object. Spreading the mock gives it a `default` export plus named exports,
-so both default and named imports from `express` work. The setup file must run first.
-
-```ts
-// routes.ts
-import express from 'express';
-import type { RequestHandler } from 'express';
-
-export const authorize: RequestHandler = (req, res, next) => next();
-export const router = express.Router();
-router.use('/private', authorize);
-```
-
-```ts
-// routes.test.ts
-import { expect, test, vi } from 'vitest';
-
-vi.mock('express', async () => {
-  const { default: express } = await import('vitest-express');
-  return { ...express, default: express };
-});
-
-test('registers authorization for /private', async () => {
-  const { authorize, router } = await import('./routes');
-
-  expect(router.use).toHaveBeenCalledWith('/private', authorize);
-});
-```
-
-Import the module inside the test so automatic mock clearing does not erase its registration
-calls before the assertion. The mock runs handlers immediately when registered, ignoring
-the path. This checks registration; use supertest to test routing through nested routers.
-
-### Test an error handler, two ways
-
-An error handler must declare all four parameters. Call it directly, or place a failing
-middleware before it in the same registration. A separate later `app.use(errorHandler)` does
-not catch errors from earlier registrations.
-
-```ts
-// errors.test.ts
-import { expect, test } from 'vitest';
-import type { ErrorRequestHandler, RequestHandler } from 'express';
-import express, { createNext, createRequest, createResponse } from 'vitest-express';
-
-const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
-  res.status(500).json({ error: err.message });
-};
-
-test('handles an error forwarded by middleware', () => {
-  const app = express();
-  const error = new Error('boom');
-
-  const fail: RequestHandler = (req, res, next) => next(error);
-  app.use(fail, errorHandler);
-
-  expect(app.next).toHaveBeenCalledWith(error);
-  expect(app.response.statusCode).toBe(500);
-  expect(app.response.body).toEqual({ error: 'boom' });
-});
-
-test('handles an error when called directly', () => {
-  const res = createResponse();
-  const next = createNext();
-
-  errorHandler(new Error('boom'), createRequest(), res, next);
-
-  expect(res.status).toHaveBeenCalledWith(500);
-  expect(res.json).toHaveBeenCalledWith({ error: 'boom' });
-  expect(next).not.toHaveBeenCalled();
-});
-```
-
-### Test an async handler
-
-Thrown errors and rejected promises are forwarded to `app.next` or `router.next`.
-Registration returns the app or router, so wait for the effect instead of awaiting
-`app.get()`:
-
-```ts
-// async.test.ts
-import { expect, test, vi } from 'vitest';
-import express from 'vitest-express';
-
-test('forwards a rejected async handler to next', async () => {
-  const app = express();
-  const error = new Error('db down');
-
-  app.get('/users/:id', async () => {
-    throw error;
-  });
-
-  await vi.waitFor(() => expect(app.next).toHaveBeenCalledWith(error));
-});
-```
-
-### Set request data and override query
-
-`req.query` is a getter returning a fresh object. Use `setQuery()` or spy on the getter;
-assigning to `req.query` or mutating its returned object is unsupported. Body starts as
-`undefined`. Helpers accepting a key/value also accept a record of string values.
-
-```ts
-// request-data.test.ts
-import { expect, test, vi } from 'vitest';
-import { createRequest } from 'vitest-express';
-
-test('sets headers, body, params and query', () => {
-  const req = createRequest('/users/42?page=1', { method: 'POST' });
-  req.setHeaders({ Authorization: 'Bearer valid' });
-  req.setBody({ name: 'Ada' });
-  req.setParams('id', '42');
-  req.setQuery('page', '2');
-
-  expect(req.get('Authorization')).toBe('Bearer valid');
-  expect(req.body).toEqual({ name: 'Ada' });
-  expect(req.params.id).toBe('42');
-  expect(req.query.page).toBe('2');
-});
-
-test('overrides the query getter', () => {
-  const req = createRequest('/items?page=1');
-  const getter = vi.spyOn(req, 'query', 'get').mockReturnValue({ page: '3' });
-  try {
-    expect(req.query).toEqual({ page: '3' });
-  } finally {
-    getter.mockRestore();
-  }
-  expect(req.query.page).toBe('1');
-});
-```
-
-### Reset between tests
-
-`resetMocked()` clears call history, restores default implementations and resets instance
-state. Response chaining still works afterwards. An app or router reset also resets its
-request, response and `next`; an app also resets its lazily created router.
-
-```ts
-// reset.test.ts
-import { beforeEach, expect, test } from 'vitest';
-import { createResponse } from 'vitest-express';
-
-const res = createResponse();
-beforeEach(() => res.resetMocked());
-
-test('allows a temporary implementation', () => {
-  res.status.mockImplementation(() => res);
-  res.status(503);
-  expect(res.status).toHaveBeenCalledWith(503);
-});
-
-test('restores default status behavior and chaining', () => {
-  expect(res.status).not.toHaveBeenCalled();
-  expect(res.statusCode).toBe(200);
-  res.status(201).json({ ok: true });
-  expect(res.statusCode).toBe(201);
-  expect(res.body).toEqual({ ok: true });
-});
-```
-
-For a standalone `createNext()` mock, use `mockClear()` between tests. Restore Vitest spies
-separately, as in the query example.
+- Guides:
+  [Route handlers](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/route-handlers.mdx),
+  [Middleware](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/middleware.mdx),
+  [Router registration](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/router-registration.mdx),
+  [Error handlers](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/error-handlers.mdx),
+  [Async handlers](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/async-handlers.mdx),
+  [Request data](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/request-data.mdx),
+  [Resetting mocks](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/resetting-mocks.mdx)
+- Reference:
+  [Exports](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/exports.md),
+  [Request](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/request.md),
+  [Response](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/response.md),
+  [App and router](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/app-and-router.md),
+  [Types](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/types.md),
+  [Known limitations](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/limitations.md)
+- [Migrating from jest-express 1.x](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/migrating-to-2.md)
 
 ## Integration tests
 

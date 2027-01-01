@@ -1,0 +1,14 @@
+import { expect, test } from 'vitest';
+import express from 'vitest-express';
+
+test('creates a thing', () => {
+  const app = express();
+  app.request.setBody({ name: 'Ada' });
+
+  app.post('/things', (req, res) => {
+    res.status(201).json({ name: req.body.name });
+  });
+
+  expect(app.response.statusCode).toBe(201);
+  expect(app.response.body).toEqual({ name: 'Ada' });
+});

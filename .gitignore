@@ -75,3 +75,6 @@ dist
 # Turborepo cache
 .turbo
 turbo-cache-key.json
+
+# Astro generated types
+.astro

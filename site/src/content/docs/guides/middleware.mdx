@@ -1,0 +1,175 @@
+---
+title: Middleware
+description: Test Express middleware calling next() and next(err), standalone or chained on an app or router.
+sidebar:
+  order: 2
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Create a fresh `next` mock with `createNext()` for each test to verify whether middleware continues the chain with `next()`, forwards an error with `next(err)`, or sends a response directly.
+
+<Tabs syncKey="runner">
+  <TabItem label="Vitest">
+```ts
+// middleware.test.ts
+import type { RequestHandler } from 'express';
+import { expect, test } from 'vitest';
+import { createNext, createRequest, createResponse } from 'vitest-express';
+
+const authorize: RequestHandler = (req, _res, next) => {
+  if (req.get('Authorization') === 'Bearer valid') {
+    next();
+  } else {
+    next(new Error('Unauthorized'));
+  }
+};
+
+test('continues with valid credentials', () => {
+  const req = createRequest();
+  req.setHeaders('Authorization', 'Bearer valid');
+  const next = createNext();
+
+  authorize(req, createResponse(), next);
+
+  expect(next).toHaveBeenCalledExactlyOnceWith();
+});
+
+test('forwards an authorization error', () => {
+  const next = createNext();
+
+  authorize(createRequest(), createResponse(), next);
+
+  expect(next).toHaveBeenCalledExactlyOnceWith(new Error('Unauthorized'));
+});
+```
+  </TabItem>
+  <TabItem label="Jest">
+```js
+// middleware.test.js
+const { createNext, createRequest, createResponse } = require('jest-express');
+
+const authorize = (req, _res, next) => {
+  if (req.get('Authorization') === 'Bearer valid') {
+    next();
+  } else {
+    next(new Error('Unauthorized'));
+  }
+};
+
+test('continues with valid credentials', () => {
+  const req = createRequest();
+  req.setHeaders('Authorization', 'Bearer valid');
+  const next = createNext();
+
+  authorize(req, createResponse(), next);
+
+  expect(next).toHaveBeenCalledTimes(1);
+  expect(next).toHaveBeenCalledWith();
+});
+
+test('forwards an authorization error', () => {
+  const next = createNext();
+
+  authorize(createRequest(), createResponse(), next);
+
+  expect(next).toHaveBeenCalledTimes(1);
+  expect(next).toHaveBeenCalledWith(new Error('Unauthorized'));
+});
+```
+  </TabItem>
+</Tabs>
+
+## Testing a middleware chain on an app or router
+
+When you pass multiple handlers to `app.use()`, `app.get()` or a router verb, they execute immediately in sequence using the app's or router's `request`, `response` and `next`:
+
+<Tabs syncKey="runner">
+  <TabItem label="Vitest">
+```ts
+// middleware-chain.test.ts
+import type { RequestHandler } from 'express';
+import { expect, test, vi } from 'vitest';
+import express from 'vitest-express';
+
+test('runs the next handler only when middleware calls next()', () => {
+  const app = express();
+  app.request.setHeaders('Authorization', 'Bearer valid');
+
+  const authorize: RequestHandler = (req, res, next) => {
+    if (req.get('Authorization') === 'Bearer valid') next();
+    else res.sendStatus(401);
+  };
+  const handler = vi.fn<RequestHandler>((_req, res) => {
+    res.sendStatus(204);
+  });
+
+  app.get('/me', authorize, handler);
+
+  expect(app.next).toHaveBeenCalledTimes(1);
+  expect(handler).toHaveBeenCalledTimes(1);
+  expect(app.response.statusCode).toBe(204);
+});
+
+test('stops the chain when middleware responds without calling next()', () => {
+  const app = express();
+  const block: RequestHandler = (_req, res) => {
+    res.sendStatus(401);
+  };
+  const handler = vi.fn<RequestHandler>();
+
+  app.get('/me', block, handler);
+
+  expect(app.next).not.toHaveBeenCalled();
+  expect(handler).not.toHaveBeenCalled();
+  expect(app.response.statusCode).toBe(401);
+});
+```
+  </TabItem>
+  <TabItem label="Jest">
+```js
+// middleware-chain.test.js
+const express = require('jest-express');
+
+test('runs the next handler only when middleware calls next()', () => {
+  const app = express();
+  app.request.setHeaders('Authorization', 'Bearer valid');
+
+  const authorize = (req, res, next) => {
+    if (req.get('Authorization') === 'Bearer valid') next();
+    else res.sendStatus(401);
+  };
+  const handler = jest.fn((_req, res) => {
+    res.sendStatus(204);
+  });
+
+  app.get('/me', authorize, handler);
+
+  expect(app.next).toHaveBeenCalledTimes(1);
+  expect(handler).toHaveBeenCalledTimes(1);
+  expect(app.response.statusCode).toBe(204);
+});
+
+test('stops the chain when middleware responds without calling next()', () => {
+  const app = express();
+  const block = (_req, res) => {
+    res.sendStatus(401);
+  };
+  const handler = jest.fn();
+
+  app.get('/me', block, handler);
+
+  expect(app.next).not.toHaveBeenCalled();
+  expect(handler).not.toHaveBeenCalled();
+  expect(app.response.statusCode).toBe(401);
+});
+```
+  </TabItem>
+</Tabs>
+
+## How `next` works inside a registration
+
+- Every app and router has its own `app.next` / `router.next` mock.
+- All handlers within one registration share a single per-registration `next` function. Every call to it is also recorded on `app.next` (or `router.next`), so assert on `app.next` rather than comparing `next === app.next`.
+- `next('route')` and `next('router')` stop the remaining handlers in that registration and record the call on `app.next` / `router.next`.
+- Each `app.use()` or `app.METHOD()` call runs on its own; handlers do not carry over to separate later registrations. See [App and router reference](/reference/app-and-router/) for full dispatch rules.

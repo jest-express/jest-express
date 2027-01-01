@@ -1,0 +1,122 @@
+---
+title: Route handlers
+description: Test Express 5 route handlers directly with createRequest, createResponse and createNext.
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Call a route handler directly with `createRequest()`, `createResponse()` and `createNext()` to verify status codes, headers, JSON or text bodies, and errors forwarded to `next(err)`.
+
+<Tabs syncKey="runner">
+  <TabItem label="Vitest">
+```ts
+// route-handler.test.ts
+import type { RequestHandler } from 'express';
+import { expect, test } from 'vitest';
+import { createNext, createRequest, createResponse } from 'vitest-express';
+
+const createThing: RequestHandler = (req, res, next) => {
+  const name = (req.body as { name?: string } | undefined)?.name;
+  if (!name) {
+    next(new Error('Name is required'));
+    return;
+  }
+  res.set('X-Thing-Id', '42').status(201).json({ name });
+};
+
+test('creates a thing with a JSON response and header', () => {
+  const req = createRequest('/things', { method: 'POST' });
+  req.setBody({ name: 'Ada' });
+  const res = createResponse();
+  const next = createNext();
+
+  createThing(req, res, next);
+
+  expect(res.status).toHaveBeenCalledWith(201);
+  expect(res.json).toHaveBeenCalledWith({ name: 'Ada' });
+  expect(res.statusCode).toBe(201);
+  expect(res.body).toEqual({ name: 'Ada' });
+  expect(res.get('x-thing-id')).toBe('42');
+  expect(res.get('Content-Type')).toBe('application/json; charset=utf-8');
+  expect(next).not.toHaveBeenCalled();
+});
+
+test('forwards a validation error to next', () => {
+  const req = createRequest('/things', { method: 'POST' });
+  req.setBody({});
+  const res = createResponse();
+  const next = createNext();
+
+  createThing(req, res, next);
+
+  expect(next).toHaveBeenCalledWith(new Error('Name is required'));
+  expect(res.json).not.toHaveBeenCalled();
+});
+```
+  </TabItem>
+  <TabItem label="Jest">
+```js
+// route-handler.test.js
+const { createNext, createRequest, createResponse } = require('jest-express');
+
+const createThing = (req, res, next) => {
+  const name = req.body?.name;
+  if (!name) {
+    next(new Error('Name is required'));
+    return;
+  }
+  res.set('X-Thing-Id', '42').status(201).json({ name });
+};
+
+test('creates a thing with a JSON response and header', () => {
+  const req = createRequest('/things', { method: 'POST' });
+  req.setBody({ name: 'Ada' });
+  const res = createResponse();
+  const next = createNext();
+
+  createThing(req, res, next);
+
+  expect(res.status).toHaveBeenCalledWith(201);
+  expect(res.json).toHaveBeenCalledWith({ name: 'Ada' });
+  expect(res.statusCode).toBe(201);
+  expect(res.body).toEqual({ name: 'Ada' });
+  expect(res.get('x-thing-id')).toBe('42');
+  expect(res.get('Content-Type')).toBe('application/json; charset=utf-8');
+  expect(next).not.toHaveBeenCalled();
+});
+
+test('forwards a validation error to next', () => {
+  const req = createRequest('/things', { method: 'POST' });
+  req.setBody({});
+  const res = createResponse();
+  const next = createNext();
+
+  createThing(req, res, next);
+
+  expect(next).toHaveBeenCalledWith(new Error('Name is required'));
+  expect(res.json).not.toHaveBeenCalled();
+});
+```
+  </TabItem>
+</Tabs>
+
+## Inspecting response state
+
+Every response method records calls on its mock and updates readable state on `res`:
+
+- `res.statusCode` starts at `200` and is updated by `res.status()`, `res.sendStatus()` and `res.redirect()`.
+- `res.body` holds the current response body: the last value passed to `res.send()`, `res.json()`, `res.jsonp()`, `res.text()` or `res.end()`. `res.sendStatus()` and `res.redirect()` generate theirs, so `res.sendStatus(404)` stores `'Not Found'` and `res.redirect('/home')` stores `'Found. Redirecting to /home'`.
+- `res.get(name)` reads headers case-insensitively. Stored keys in `res.headers` are lower-case.
+- Methods such as `res.status()`, `res.set()`, `res.type()`, `res.json()` and `res.send()` return `res` for Express-style chaining.
+
+## Status validation and default headers
+
+Response methods follow Express 5 rules:
+
+- `res.status()`, `res.sendStatus()` and `res.redirect()` throw `TypeError` for non-integers and `RangeError` for values outside `100`–`999`.
+- `res.json()`, `res.jsonp()` and `res.send()` set a default `Content-Type` when none is set. `res.sendStatus()` always replaces it with `text/plain; charset=utf-8`.
+- `res.redirect(url)` defaults to status `302`, sets `Location`, `Vary: Accept`, `Content-Type: text/plain; charset=utf-8`, `Content-Length` and a plain-text body, and returns `undefined`.
+
+See [Response reference](/reference/response/) for the full list of response methods and defaults. For integration tests that exercise URL routing, body parsing and the HTTP stack, use [supertest](https://github.com/ladjs/supertest) with real Express (see [Known limitations](/reference/limitations/)).
