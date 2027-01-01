@@ -1,0 +1,41 @@
+@import "./tokens.css";
+
+:root,
+:root[data-theme="light"] {
+  --sl-font: var(--sans);
+  --sl-font-mono: var(--mono);
+  --sl-color-accent: var(--blue);
+  --sl-color-accent-high: var(--blue);
+  --sl-color-accent-low: var(--tint);
+  --sl-color-bg: var(--panel);
+  --sl-color-bg-nav: var(--paper);
+  --sl-color-bg-sidebar: var(--paper);
+  --sl-color-hairline: var(--rule);
+  --sl-color-hairline-light: var(--rule);
+  --sl-color-text: var(--secondary);
+  --sl-color-white: var(--ink);
+  --sl-color-text-invert: var(--panel);
+  --sl-color-text-accent: var(--blue);
+}
+.site-title {
+  gap: 0.5rem;
+  font: 700 1.35rem var(--sans);
+  color: var(--ink);
+  letter-spacing: -0.05em;
+}
+.site-title::before {
+  content: "";
+  width: 2rem;
+  height: 1.75rem;
+  background: var(--blue);
+  mask: url(/rabbit.svg) center / contain no-repeat;
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.035em;
+}
+.sidebar-content a[aria-current="page"] {
+  color: var(--blue);
+  background: var(--tint);
+}

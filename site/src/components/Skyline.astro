@@ -1,0 +1,46 @@
+---
+/* Pixel steps on a fixed grid keep the skyline crisp at different widths. */
+const ridge = (height: number, phase: number) => {
+  let d = 'M0 64';
+  for (let x = 0; x <= 480; x += 2) {
+    const y = height + 6 * Math.sin(x / 24 + phase) + 3 * Math.sin(x / 11) + Math.sin(x / 3);
+    d += `H${x}V${Math.round(y)}`;
+  }
+  return `${d}V64Z`;
+};
+const trees = [
+  2, 9, 13, 18, 27, 31, 45, 60, 66, 70, 77, 92, 125, 133, 139, 153, 157, 188, 221, 230, 241, 245,
+  260, 276, 284, 291, 327, 332, 347, 360, 364, 370, 389, 418, 424, 429, 450, 459, 465, 472, 478,
+];
+---
+<svg viewBox="0 0 480 64" aria-hidden="true" shape-rendering="crispEdges">
+  <defs>
+    <path id="pine" d="M0 0h1v3h1v2h1v2H2v1h1v2h1v2H1v2H0v-2h-3v-2h1V8h1V7h-1V5h1V3h1z"/>
+    <path id="cloud" d="M0 7V5h3V3h5V1h3V0h6v2h2v2h5v2h4v1z"/>
+  </defs>
+  <g fill="var(--far)">
+    <use href="#cloud" x="35" y="7"/><use href="#cloud" x="143" y="16"/>
+    <use href="#cloud" x="300" y="6"/><use href="#cloud" x="393" y="11"/>
+    <path d={ridge(31, 4)}/>
+  </g>
+  <path fill="var(--mid)" d={ridge(40, 1)}/>
+  <g fill="var(--near)">
+    {trees.map(x => <use href="#pine" transform={`translate(${x} ${47 - (x % 5)*3}) scale(${1 + (x % 5)*0.25})`} />)}
+    <path d={ridge(51, 3)}/>
+  </g>
+  <path fill="var(--ground)" d="M0 58h480v6H0zM0 55h96v1H0zm271 0h209v1H271z"/>
+  <path fill="var(--blue)" d="M183 46h10v1h-10zm5 4h8v1h-8zm-10 0h6v1h-6zm19 5h4v1h-4z"/>
+  <image href="/rabbit.svg" x="197" y="36" width="24" height="20"/>
+</svg>
+<style>
+  svg {
+    display:block;
+    width:max(100%, 880px);
+    margin-left: min(0px, (100% - 880px) * 0.42);
+    --far:#e2ecff; --mid:#ccdeff; --near:#a8c6ff; --ground:#709eff;
+  }
+  :global([data-theme=dark]) svg {
+    --far:#17294a; --mid:#203968; --near:#2a4a83; --ground:#416abe;
+  }
+  :global([data-theme=dark]) image {filter: brightness(2.4);}
+</style>

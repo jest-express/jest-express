@@ -1,0 +1,30 @@
+:root {
+  --paper: #f6f9ff;
+  --panel: #fff;
+  --ink: #101e3a;
+  --secondary: #435473;
+  --rule: #cad6eb;
+  --blue: #214de0;
+  --tint: #e6eeff;
+  --pass: #116442;
+  --result: #edfaf4;
+  --sans: "Helvetica Neue", Arial, sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --paper: #0d172c;
+  --panel: #14213a;
+  --ink: #f2f6ff;
+  --secondary: #b6c6e2;
+  --rule: #334566;
+  --blue: #98b9ff;
+  --tint: #20365d;
+  --pass: #79edb8;
+  --result: #112f32;
+  color-scheme: dark;
+}
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 4px;
+}

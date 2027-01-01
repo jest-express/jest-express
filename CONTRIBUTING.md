@@ -23,6 +23,7 @@ This is a pnpm workspace managed with Turborepo:
 | `packages/jest-express/` | Jest wrapper: configures `jest.fn` and re-exports the core. |
 | `packages/vitest-express/` | Vitest wrapper: configures `vi.fn` and re-exports the core. ESM-only. |
 | `examples/*/` | Private example apps, included as workspace members. |
+| `site/` | Astro + Starlight documentation site (`jest-express-site`). |
 | Root `package.json`, `turbo.json` | Shared development tools and cross-package tasks. |
 
 The core has no
@@ -64,6 +65,22 @@ assignable to `@types/express` v5.
 Put behavior tests beside the package that owns the behavior. Most mock changes belong in
 the core; wrapper tests should cover runner configuration, exports and runner-specific
 typing. Do not add test-runner imports to `packages/express-mock-core/src/`.
+
+## Documentation site
+
+The documentation site lives in the `site/` workspace (`jest-express-site`), built with
+Astro and Starlight. Content pages live under `site/src/content/docs/`.
+
+```sh
+pnpm --filter jest-express-site dev    # run the local dev server
+pnpm --filter jest-express-site build  # build the site and validate internal links
+```
+
+`pnpm build` from the repository root also builds the site and runs its link validation.
+
+Site changes merged to `master` are deployed to GitHub Pages by `.github/workflows/pages.yml`.
+The custom domain is set in the repository's Pages settings, because GitHub ignores a `CNAME`
+file when a workflow does the publishing.
 
 ## Changesets
 
