@@ -67,7 +67,7 @@ Calling any registration method records the call and immediately runs its handle
    - With an active error: only functions with `handler.length === 4` run; all others are skipped.
    - Functions with `handler.length > 4` never run.
 5. **Progression.** A handler runs only when the previous handler calls `next()`. Calling `next()` multiple times advances one handler per call. `next('route')` and `next('router')` stop remaining handlers.
-6. **Errors and rejections.** Synchronous throws and rejected promises are forwarded to `next(err)`, including errors thrown after `next()` was already called. A promise rejected with a falsy value becomes `new Error('Rejected promise')`. An error handler calling `next()` with no error resumes normal handlers.
+6. **Errors and rejections.** Synchronous throws and rejected promises are forwarded to `next(err)`, including errors thrown after `next()` was already called (these only reach error handlers that dispatch has not already passed). A promise rejected with a falsy value becomes `new Error('Rejected promise')`. An error handler calling `next()` with no error resumes normal handlers.
 7. **Test assertions.** Jest `expect()` errors (`'matcherResult' in err`) and Vitest/Chai `AssertionError`s (where `err.code !== 'ERR_ASSERTION'`) are re-thrown instead of forwarded to `next(err)`. Errors from `node:assert` (`code: 'ERR_ASSERTION'`) are treated as normal application errors and forwarded.
 8. **Stack guard.** After 100 synchronous `next()` calls in one chain, dispatch continues on `setImmediate`.
 

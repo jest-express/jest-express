@@ -107,7 +107,7 @@ test('forwards a validation error to next', () => {
 Every response method records calls on its mock and updates readable state on `res`:
 
 - `res.statusCode` starts at `200` and is updated by `res.status()`, `res.sendStatus()` and `res.redirect()`.
-- `res.body` stores the last value passed to `res.send()`, `res.json()`, `res.jsonp()`, `res.text()`, `res.sendStatus()`, `res.redirect()` or `res.end()`.
+- `res.body` holds the current response body: the last value passed to `res.send()`, `res.json()`, `res.jsonp()`, `res.text()` or `res.end()`. `res.sendStatus()` and `res.redirect()` generate theirs, so `res.sendStatus(404)` stores `'Not Found'` and `res.redirect('/home')` stores `'Found. Redirecting to /home'`.
 - `res.get(name)` reads headers case-insensitively. Stored keys in `res.headers` are lower-case.
 - Methods such as `res.status()`, `res.set()`, `res.type()`, `res.json()` and `res.send()` return `res` for Express-style chaining.
 
@@ -116,7 +116,7 @@ Every response method records calls on its mock and updates readable state on `r
 Response methods follow Express 5 rules:
 
 - `res.status()`, `res.sendStatus()` and `res.redirect()` throw `TypeError` for non-integers and `RangeError` for values outside `100`–`999`.
-- `res.json()`, `res.jsonp()`, `res.send()` and `res.sendStatus()` set default `Content-Type` headers when none is set.
+- `res.json()`, `res.jsonp()` and `res.send()` set a default `Content-Type` when none is set. `res.sendStatus()` always replaces it with `text/plain; charset=utf-8`.
 - `res.redirect(url)` defaults to status `302`, sets `Location`, `Vary: Accept`, `Content-Type: text/plain; charset=utf-8`, `Content-Length` and a plain-text body, and returns `undefined`.
 
 See [Response reference](/reference/response/) for the full list of response methods and defaults. For integration tests that exercise URL routing, body parsing and the HTTP stack, use [supertest](https://github.com/ladjs/supertest) with real Express (see [Known limitations](/reference/limitations/)).

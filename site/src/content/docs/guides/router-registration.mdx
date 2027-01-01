@@ -66,6 +66,7 @@ test('registers authorization for /private', () => {
 - **Vitest** requires a module object from the `vi.mock()` factory. Spreading `{ ...express, default: express }` keeps both default imports (`import express from 'express'`) and named imports (`import { Router, json } from 'express'`) working. `vitest-express` must already be loaded through `test.setupFiles`.
 - **Jest** in CommonJS can return `require('jest-express')` directly because the CommonJS entry is the callable `express()` function with every property attached.
 - **Import inside the test** (or inside a factory function called by the test) when `clearMocks: true` is enabled. A top-level import runs before `clearMocks` resets call history for each test, which would erase module-level registration calls before the assertion runs.
+- **Reset the module registry between tests** that import the same module. Registration runs only when the module is first evaluated, so a second test gets the cached module and, with `clearMocks: true`, finds no recorded calls. Call `vi.resetModules()` or `jest.resetModules()` before importing it again, or export a function that builds a new router.
 
 ## Checking built-in middleware registration
 

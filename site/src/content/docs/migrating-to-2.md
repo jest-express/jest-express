@@ -277,7 +277,7 @@ The module-level `express.resetMocked()` resets `express.json`, `express.urlenco
 
 - Header names are case-insensitive. `res.headers` keys are stored **lower-case**, like Node's `getHeaders()`. Prefer `res.get('Content-Type')`, which now reads stored headers (1.x always returned `undefined`).
 - `res.removeHeader(name)` removes the header.
-- `res.json()`, `res.jsonp()`, `res.send()` and `res.sendStatus()` set a default `Content-Type` when none is set, as Express does: JSON for objects, arrays, numbers and booleans, `text/html` for strings, `application/octet-stream` for Buffers.
+- `res.json()`, `res.jsonp()` and `res.send()` set a default `Content-Type` when none is set, as Express does: JSON for objects, arrays, numbers and booleans, `text/html` for strings, `application/octet-stream` for Buffers. `res.sendStatus()` always replaces it with `text/plain; charset=utf-8`.
 - `res.type()` sets `Content-Type`. `res.type()` and `res.set('Content-Type', ...)` add `; charset=utf-8` to `text/*` types and `application/json`, as Express does (`res.type('json')` gives `application/json; charset=utf-8`; `application/vnd.api+json` gets no charset). `res.type()` goes through `res.set()`, so it records a call on `res.set`.
 - `res.location(url)` sets `Location`. `'back'` is a literal path in Express 5, so there is no `Referer` lookup.
 - `res.vary(field)` builds the `Vary` header (it was a no-op): it appends fields, de-duplicates them case-insensitively, accepts arrays, and collapses to `*`. It throws `TypeError` when the field is missing or invalid.

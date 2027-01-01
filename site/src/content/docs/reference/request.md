@@ -17,7 +17,7 @@ function createRequest(url?: string | null, options?: RequestOptions): MockReque
 | Option | Type | Description |
 | --- | --- | --- |
 | `method` | `'GET' \| 'POST' \| 'DELETE' \| 'PATCH' \| 'PUT' \| 'HEAD' \| 'OPTIONS' \| 'CONNECT'` | HTTP method. Applied when `url` is a string. |
-| `headers` | `Record<string, string \| string[] \| undefined>` | Request headers (stored with lower-case keys). Applied when `url` is a string. |
+| `headers` | `Record<string, string \| string[] \| undefined>` | Request headers (stored with lower-case keys). Applied when `url` is a string. `Host` and the `Accept*` headers must be single strings, as on a real Node request; an array `Host` makes `createRequest()` throw, and an array `Accept*` makes the matching `req.accepts*()` method throw. |
 | `app` | `MockExpress` | Express app instance bound to `req.app`. Defaults to a new mock app. |
 
 Because `createRequest()` forwards `options.method` and `options.headers` through `setUrl()`, those two options only take effect when `url` is a string. When calling `createRequest()` without a URL, use `req.setMethod()` and `req.setHeaders()` or pass `'/'`.
@@ -32,7 +32,7 @@ Because `createRequest()` forwards `options.method` and `options.headers` throug
 | `cookies` | `{}` | Updated with `setCookies()`. |
 | `fresh` | `false` | Updated with `setFresh()`. |
 | `headers` | `{}` | Header keys are stored lower-case. |
-| `host` | getter (`string \| undefined`) | Returns the `Host` header including port, or the first value of `X-Forwarded-Host` (trimmed) when `app` trusts the proxy. `undefined` if no host header is set. |
+| `host` | getter (`string \| undefined`) | Returns the `Host` header including port, or `X-Forwarded-Host` when `app` trusts the proxy. A comma-separated list contributes its first value, with trailing whitespace removed. `undefined` if no host header is set. |
 | `hostname` | getter (`string \| undefined`) | Returns the override from `setHostname()`, or `req.host` with the port removed (preserving IPv6 brackets such as `[::1]`). `undefined` if no host is present. |
 | `ip` | `'::1'` | Updated with `setIp()`. Passed to the `trust proxy` function by `req.host`. |
 | `ips` | `[]` | Appended to with `setIps()`. |
