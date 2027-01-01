@@ -1,0 +1,151 @@
+---
+title: Request data
+description: Set request URLs, headers, body, params, query, host and content negotiation headers in tests.
+sidebar:
+  order: 6
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Pass a URL and options to `createRequest(url, options)`, then populate body, params, query or headers with the request helpers.
+
+<Tabs syncKey="runner">
+  <TabItem label="Vitest">
+```ts
+// request-data.test.ts
+import { expect, test, vi } from 'vitest';
+import { createRequest } from 'vitest-express';
+
+test('sets headers, body, params and query', () => {
+  const req = createRequest('/users/42?page=1', { method: 'POST' });
+  req.setHeaders({ Authorization: 'Bearer valid', 'Content-Type': 'application/json' });
+  req.setBody({ name: 'Ada' });
+  req.setParams('id', '42');
+  req.setQuery('page', '2');
+
+  expect(req.method).toBe('POST');
+  expect(req.path).toBe('/users/42');
+  expect(req.get('authorization')).toBe('Bearer valid');
+  expect(req.is('json')).toBe('json');
+  expect(req.body).toEqual({ name: 'Ada' });
+  expect(req.params.id).toBe('42');
+  expect(req.query.page).toBe('2');
+});
+
+test('overrides the query getter with a spy', () => {
+  const req = createRequest('/items?page=1');
+  const getter = vi.spyOn(req, 'query', 'get').mockReturnValue({ page: '3' });
+  try {
+    expect(req.query).toEqual({ page: '3' });
+  } finally {
+    getter.mockRestore();
+  }
+  expect(req.query.page).toBe('1');
+});
+```
+  </TabItem>
+  <TabItem label="Jest">
+```js
+// request-data.test.js
+const { createRequest } = require('jest-express');
+
+test('sets headers, body, params and query', () => {
+  const req = createRequest('/users/42?page=1', { method: 'POST' });
+  req.setHeaders({ Authorization: 'Bearer valid', 'Content-Type': 'application/json' });
+  req.setBody({ name: 'Ada' });
+  req.setParams('id', '42');
+  req.setQuery('page', '2');
+
+  expect(req.method).toBe('POST');
+  expect(req.path).toBe('/users/42');
+  expect(req.get('authorization')).toBe('Bearer valid');
+  expect(req.is('json')).toBe('json');
+  expect(req.body).toEqual({ name: 'Ada' });
+  expect(req.params.id).toBe('42');
+  expect(req.query.page).toBe('2');
+});
+
+test('overrides the query getter with a spy', () => {
+  const req = createRequest('/items?page=1');
+  const getter = jest.spyOn(req, 'query', 'get').mockReturnValue({ page: '3' });
+  try {
+    expect(req.query).toEqual({ page: '3' });
+  } finally {
+    getter.mockRestore();
+  }
+  expect(req.query.page).toBe('1');
+});
+```
+  </TabItem>
+</Tabs>
+
+## `req.query` is a getter
+
+As in Express 5, `req.query` has no setter and returns a fresh null-prototype object on every read. Assigning `req.query = ...` throws a `TypeError` in strict mode, and mutating the returned object does not persist across reads.
+
+Use one of these instead:
+
+- Pass a query string to `createRequest('/items?page=2')` or `req.setUrl('/items?page=2')`. Repeated keys parse as arrays (`?a=1&a=2` gives `{ a: ['1', '2'] }`).
+- Call `req.setQuery('page', '2')` or `req.setQuery({ page: '2' })`.
+- Spy on the getter with `vi.spyOn(req, 'query', 'get')` or `jest.spyOn(req, 'query', 'get')` if you need nested objects (for example, to mimic an extended query parser).
+
+## `createRequest(url, options)` options
+
+`options` accepts `method`, `headers` and `app`. `options.method` and `options.headers` are applied when `url` is a string (because `createRequest` passes them through `setUrl()`). If you omit `url`, call `req.setMethod()` and `req.setHeaders()` or pass `'/'` as the URL.
+
+## Host, hostname and `trust proxy`
+
+`req.host` and `req.hostname` are getters derived from the `Host` header (or from `X-Forwarded-Host` when `app.enable('trust proxy')` is set on the request's `app`). Passing an absolute URL to `createRequest('https://api.example.com:8443/v1')` sets `Host`, `protocol`, `secure` and `subdomains` automatically unless you pass an explicit `Host` header in `options.headers`.
+
+<Tabs syncKey="runner">
+  <TabItem label="Vitest">
+```ts
+// request-host.test.ts
+import { expect, test } from 'vitest';
+import express, { createRequest } from 'vitest-express';
+
+test('derives host and hostname with trust proxy', () => {
+  const app = express();
+  app.enable('trust proxy');
+
+  const req = createRequest('/status', {
+    app,
+    headers: {
+      Host: 'internal:3000',
+      'X-Forwarded-Host': 'public.example.com:8443, proxy.local',
+    },
+  });
+
+  expect(req.host).toBe('public.example.com:8443');
+  expect(req.hostname).toBe('public.example.com');
+});
+```
+  </TabItem>
+  <TabItem label="Jest">
+```js
+// request-host.test.js
+const express = require('jest-express');
+const { createRequest } = require('jest-express');
+
+test('derives host and hostname with trust proxy', () => {
+  const app = express();
+  app.enable('trust proxy');
+
+  const req = createRequest('/status', {
+    app,
+    headers: {
+      Host: 'internal:3000',
+      'X-Forwarded-Host': 'public.example.com:8443, proxy.local',
+    },
+  });
+
+  expect(req.host).toBe('public.example.com:8443');
+  expect(req.hostname).toBe('public.example.com');
+});
+```
+  </TabItem>
+</Tabs>
+
+Use `req.setHostname('example.com')` to override `req.hostname` directly until `req.resetMocked()`.
+
+See [Request reference](/reference/request/) for every request property, getter, content negotiation method and helper.

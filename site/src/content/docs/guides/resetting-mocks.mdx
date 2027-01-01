@@ -1,0 +1,126 @@
+---
+title: Resetting mocks
+description: Reset mock state, call history and default chaining implementations between tests with resetMocked().
+sidebar:
+  order: 7
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Call `resetMocked()` on a shared `req`, `res`, `app` or `router` in `beforeEach` or `afterEach` to clear call history, reset instance state, and restore default implementations (including response chaining).
+
+<Tabs syncKey="runner">
+  <TabItem label="Vitest">
+```ts
+// reset-mocked.test.ts
+import { beforeEach, expect, test } from 'vitest';
+import { createResponse } from 'vitest-express';
+
+const res = createResponse();
+beforeEach(() => res.resetMocked());
+
+test('allows a temporary mock override', () => {
+  res.status.mockImplementation(() => res);
+  res.status(503);
+  expect(res.status).toHaveBeenCalledWith(503);
+  expect(res.statusCode).toBe(200);
+});
+
+test('restores default status behavior and chaining', () => {
+  expect(res.status).not.toHaveBeenCalled();
+  expect(res.statusCode).toBe(200);
+
+  res.status(201).json({ ok: true });
+
+  expect(res.statusCode).toBe(201);
+  expect(res.body).toEqual({ ok: true });
+});
+```
+  </TabItem>
+  <TabItem label="Jest">
+```js
+// reset-mocked.test.js
+const { createResponse } = require('jest-express');
+
+const res = createResponse();
+beforeEach(() => res.resetMocked());
+
+test('allows a temporary mock override', () => {
+  res.status.mockImplementation(() => res);
+  res.status(503);
+  expect(res.status).toHaveBeenCalledWith(503);
+  expect(res.statusCode).toBe(200);
+});
+
+test('restores default status behavior and chaining', () => {
+  expect(res.status).not.toHaveBeenCalled();
+  expect(res.statusCode).toBe(200);
+
+  res.status(201).json({ ok: true });
+
+  expect(res.statusCode).toBe(201);
+  expect(res.body).toEqual({ ok: true });
+});
+```
+  </TabItem>
+</Tabs>
+
+## Why `resetMocked()` instead of `mockReset()`
+
+Calling Jest's `mockReset()` directly on a mocked method strips its implementation so `res.status(404)` returns `undefined` and breaks chaining. `resetMocked()` resets each mock and re-attaches the default implementation and mock name it was created with.
+
+For most tests, creating fresh mocks inside each test (`const req = createRequest(); const res = createResponse();`) is simpler than sharing and resetting instances.
+
+## What each `resetMocked()` resets
+
+| Call | Resets |
+| --- | --- |
+| `res.resetMocked()` | Call history and default implementations of all response mocks; `statusCode` to `200`, `body` to `{}`, `headers` to a fresh null-prototype object, `headersSent` to `false`, `locals` to `{}`. |
+| `req.resetMocked()` | Call history and default implementations of all request mocks; resets properties to defaults and replays the constructor `url` and `options` if the request was created with a URL. |
+| `router.resetMocked()` | Call history and default implementations of all router mocks, `router.next`, `router.request` and `router.response`. |
+| `app.resetMocked()` | Call history and default implementations of all app mocks, `app.locals`, `app.mountpath`, `app.error`, settings, `app.next`, `app.request`, `app.response`, and `app.router` (if created, without replacing it). |
+| `resetMocked()` / `express.resetMocked()` | Module-level middleware factories (`express.json`, `urlencoded`, `static`, `text`, `raw`) and the pass-through middleware functions they return. |
+
+## Resetting module-level middleware
+
+<Tabs syncKey="runner">
+  <TabItem label="Vitest">
+```ts
+// reset-module.test.ts
+import { expect, test } from 'vitest';
+import express, { resetMocked } from 'vitest-express';
+
+test('resets module-level middleware mocks', () => {
+  express.json({ limit: '1mb' });
+  expect(express.json).toHaveBeenCalledWith({ limit: '1mb' });
+
+  resetMocked();
+
+  expect(express.json).not.toHaveBeenCalled();
+  expect(express.json()).toEqual(expect.any(Function));
+});
+```
+  </TabItem>
+  <TabItem label="Jest">
+```js
+// reset-module.test.js
+const express = require('jest-express');
+const { resetMocked } = require('jest-express');
+
+test('resets module-level middleware mocks', () => {
+  express.json({ limit: '1mb' });
+  expect(express.json).toHaveBeenCalledWith({ limit: '1mb' });
+
+  resetMocked();
+
+  expect(express.json).not.toHaveBeenCalled();
+  expect(express.json()).toEqual(expect.any(Function));
+});
+```
+  </TabItem>
+</Tabs>
+
+## Standalone `next` and spies
+
+- For a standalone `createNext()` mock shared across tests, call `next.mockClear()`.
+- Runner spies created with `vi.spyOn()` or `jest.spyOn()` (for example, spying on `req.query`) are not tracked by `resetMocked()`; call `spy.mockRestore()` separately.

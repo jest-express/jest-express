@@ -1,0 +1,94 @@
+---
+title: Error handlers
+description: Test 4-argument Express 5 error handlers directly or after a failing handler in app.use().
+sidebar:
+  order: 4
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+An Express error handler declares all four parameters: `(err, req, res, next)`. You can test it either by calling it directly or by placing a failing handler ahead of it in the same `app.use()` / `router.use()` registration.
+
+<Tabs syncKey="runner">
+  <TabItem label="Vitest">
+```ts
+// error-handler.test.ts
+import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { expect, test } from 'vitest';
+import express, { createNext, createRequest, createResponse } from 'vitest-express';
+
+const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  res.status(500).json({ error: err.message });
+};
+
+test('handles an error when called directly', () => {
+  const res = createResponse();
+  const next = createNext();
+
+  errorHandler(new Error('boom'), createRequest(), res, next);
+
+  expect(res.status).toHaveBeenCalledWith(500);
+  expect(res.json).toHaveBeenCalledWith({ error: 'boom' });
+  expect(next).not.toHaveBeenCalled();
+});
+
+test('handles an error forwarded by middleware in the same registration', () => {
+  const app = express();
+  const error = new Error('boom');
+
+  const fail: RequestHandler = (_req, _res, next) => next(error);
+  app.use(fail, errorHandler);
+
+  expect(app.next).toHaveBeenCalledWith(error);
+  expect(app.response.statusCode).toBe(500);
+  expect(app.response.body).toEqual({ error: 'boom' });
+});
+```
+  </TabItem>
+  <TabItem label="Jest">
+```js
+// error-handler.test.js
+const express = require('jest-express');
+const { createNext, createRequest, createResponse } = require('jest-express');
+
+const errorHandler = (err, _req, res, _next) => {
+  res.status(500).json({ error: err.message });
+};
+
+test('handles an error when called directly', () => {
+  const res = createResponse();
+  const next = createNext();
+
+  errorHandler(new Error('boom'), createRequest(), res, next);
+
+  expect(res.status).toHaveBeenCalledWith(500);
+  expect(res.json).toHaveBeenCalledWith({ error: 'boom' });
+  expect(next).not.toHaveBeenCalled();
+});
+
+test('handles an error forwarded by middleware in the same registration', () => {
+  const app = express();
+  const error = new Error('boom');
+
+  const fail = (_req, _res, next) => next(error);
+  app.use(fail, errorHandler);
+
+  expect(app.next).toHaveBeenCalledWith(error);
+  expect(app.response.statusCode).toBe(500);
+  expect(app.response.body).toEqual({ error: 'boom' });
+});
+```
+  </TabItem>
+</Tabs>
+
+## Express 5 error dispatch rules
+
+- **Four parameters required.** Only functions with `handler.length === 4` run in error mode. Functions with fewer than four parameters are skipped once an error is active, and functions with more than four parameters are always skipped.
+- **No error, no run.** Registering `app.use(errorHandler)` alone does not invoke `errorHandler` because no error has occurred.
+- **Same registration call.** Each `app.use()` or `app.METHOD()` call runs independently. A later `app.use(errorHandler)` does not receive errors from an earlier `app.get()` or `app.use()` call.
+- **Recovery.** If an error handler calls `next()` with no arguments, dispatch returns to normal mode and runs the next regular handler in the same registration.
+- **Sync throws and rejected promises.** Throwing synchronously or returning a rejected promise from a handler in the same registration also forwards to the error handler (see [Async handlers](/guides/async-handlers/)).
+
+## Typing mixed handlers in TypeScript
+
+When passing both a regular handler and an error handler to one `app.use()` call in TypeScript `strict` mode, annotate the handlers as `RequestHandler` and `ErrorRequestHandler` (as in the Vitest example above). Inline untyped functions prevent TypeScript from selecting a single `@types/express` overload and produce implicit `any` errors.

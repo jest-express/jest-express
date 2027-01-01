@@ -13,11 +13,10 @@ integration tests that exercise URL matching, nested routers or the HTTP stack.
 
 | Package | Use it when | Documentation |
 | --- | --- | --- |
-| [`vitest-express`](packages/vitest-express/) | Your tests use Vitest. It configures `vi.fn` automatically and is ESM-only. | [Vitest guide](packages/vitest-express/README.md) |
-| [`jest-express`](packages/jest-express/) | Your tests use Jest. It configures `jest.fn` automatically and supports ESM and CommonJS. | [Jest guide](packages/jest-express/README.md) |
-| [`express-mock-core`](packages/express-mock-core/) | You use another runner with a compatible `fn()` mock factory. | [Core API and setup](packages/express-mock-core/README.md) |
+| [`vitest-express`](packages/vitest-express/) | Your tests use Vitest. It configures `vi.fn` automatically and is ESM-only. | [Vitest README](packages/vitest-express/README.md) |
+| [`jest-express`](packages/jest-express/) | Your tests use Jest. It configures `jest.fn` automatically and supports ESM and CommonJS. | [Jest README](packages/jest-express/README.md) |
+| [`express-mock-core`](packages/express-mock-core/) | You use another runner with a compatible `fn()` mock factory. | [Core README](packages/express-mock-core/README.md) |
 
-`express-mock-core` is a working name; the core package will be renamed before its first release.
 All three packages require Node 22 or newer. Install `@types/express` v5 for TypeScript
 support. The packages are versioned and released together.
 
@@ -44,11 +43,11 @@ export default defineConfig({
 Then create fresh mocks in each test:
 
 ```ts
-import { expect, test } from 'vitest';
 import type { RequestHandler } from 'express';
+import { expect, test } from 'vitest';
 import { createNext, createRequest, createResponse } from 'vitest-express';
 
-const handler: RequestHandler = (req, res) => {
+const handler: RequestHandler = (_req, res) => {
   res.status(201).json({ ok: true });
 };
 
@@ -64,9 +63,6 @@ test('calls a handler with Express-compatible mocks', () => {
   expect(next).not.toHaveBeenCalled();
 });
 ```
-
-See the [Vitest guide](packages/vitest-express/README.md) for handler, middleware, router,
-error handler and async recipes.
 
 ## Quick start with Jest
 
@@ -88,7 +84,7 @@ Then create mocks and call your code under test:
 ```js
 const { createNext, createRequest, createResponse } = require('jest-express');
 
-const handler = (req, res) => {
+const handler = (_req, res) => {
   res.status(201).json({ ok: true });
 };
 
@@ -105,13 +101,30 @@ test('calls a handler with Express-compatible mocks', () => {
 });
 ```
 
-See the [Jest guide](packages/jest-express/README.md) for ESM, CommonJS and complete testing
-recipes. For another runner, see [configuring the core directly](packages/express-mock-core/README.md#configure-the-mock-factory).
+## Documentation
 
-## More documentation
+Full documentation lives in [`site/src/content/docs/`](site/src/content/docs/):
 
-- [Full core API reference](packages/express-mock-core/README.md#api-reference)
-- [Migrating from jest-express 1.x](docs/MIGRATING-2.0.md)
+- Getting started:
+  [Vitest](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/getting-started/vitest.md),
+  [Jest](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/getting-started/jest.md),
+  [Other test runners](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/getting-started/other-runners.md)
+- Guides:
+  [Route handlers](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/route-handlers.mdx),
+  [Middleware](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/middleware.mdx),
+  [Router registration](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/router-registration.mdx),
+  [Error handlers](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/error-handlers.mdx),
+  [Async handlers](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/async-handlers.mdx),
+  [Request data](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/request-data.mdx),
+  [Resetting mocks](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/guides/resetting-mocks.mdx)
+- Reference:
+  [Exports](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/exports.md),
+  [Request](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/request.md),
+  [Response](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/response.md),
+  [App and router](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/app-and-router.md),
+  [Types](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/types.md),
+  [Known limitations](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/reference/limitations.md)
+- [Migrating from jest-express 1.x](https://github.com/jest-express/jest-express/blob/master/site/src/content/docs/migrating-to-2.md)
 - [Express 5 example app](examples/express5-app/)
 - [Contributing](CONTRIBUTING.md)
 
