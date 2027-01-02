@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  pages: read
 
 concurrency:
   group: pages
@@ -29,7 +30,13 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # base_path is /jest-express on github.io and empty on a custom domain.
+      # Rerun this workflow after changing the custom domain.
+      - id: pages
+        uses: actions/configure-pages@v6
       - run: pnpm --filter jest-express-site build
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site/dist

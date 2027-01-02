@@ -9,7 +9,8 @@ import '../styles/home.css';
 const title = 'jest-express | Unit test Express 5 without a server';
 const description =
   'Mock Express 5 apps, routers, requests, responses and next to unit test handlers and middleware with Vitest or Jest.';
-const social = new URL('/social.png', Astro.site);
+const home = new URL(import.meta.env.BASE_URL.replace(/\/?$/, '/'), Astro.site);
+const social = new URL('social.png', home);
 const runners = [
   { name: 'Vitest', id: 'vitest', lang: 'ts', sample: vitest, supports: '3+' },
   { name: 'Jest', id: 'jest', lang: 'js', sample: jest, supports: '29+' },
@@ -22,12 +23,12 @@ const runners = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={Astro.site} />
+    <link rel="canonical" href={home} />
     <link rel="icon" href="/rabbit.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={Astro.site} />
+    <meta property="og:url" content={home} />
     <meta property="og:image" content={social} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
